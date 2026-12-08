@@ -394,125 +394,145 @@ for cls in result['classes']:
 
 ## Plugin System
 
-Extensible plugin architecture for custom analyzers and exporters.
+Extensible plugin architecture for custom analyzers, processors, exporters and hooks.
+Every plugin subclasses a base from `src.plugins.plugin_base`, exposes a `metadata`
+property, and implements async `initialize(config)` and `shutdown()`.
+
+| Base class | Required methods | Run by |
+|------------|------------------|--------|
+| `AnalyzerPlugin` | `analyze(file_path, content, context)`, `supported_extensions()` | `PluginManager.execute_analyzers` |
+| `ProcessorPlugin` | `process(data, context)`, `input_schema()`, `output_schema()` | `PluginManager.execute_processors` |
+| `ExporterPlugin` | `export(data, output_path, options)`, `supported_formats()` | `PluginManager.execute_exporters` |
+| `HookPlugin` | `hook_points()`, `execute(hook_point, data)` | `PluginManager.execute_hooks` |
 
 ### Creating a Custom Analyzer Plugin
 
 ```python
-from src.plugins.plugin_base import AnalyzerPlugin
-from typing import Dict, Any
+from typing import Any, Dict, List
 
-class MyCustomAnalyzer(AnalyzerPlugin):
-    """Custom code analyzer."""
-    
-    def get_name(self) -> str:
-        return "my-analyzer"
-    
-    def get_version(self) -> str:
-        return "1.0.0"
-    
-    def get_description(self) -> str:
-        return "My custom code analyzer"
-    
-    def analyze(self, code: str, language: str, **kwargs) -> Dict[str, Any]:
-        """Analyze code and return results."""
-        issues = []
-        
-        # Custom analysis logic
-        if "TODO" in code:
-            issues.append({
-                "type": "todo_found",
-                "severity": "low",
-                "message": "TODO comment found"
-            })
-        
+from src.plugins.plugin_base import AnalyzerPlugin, PluginMetadata, PluginType
+
+
+class TodoFinder(AnalyzerPlugin):
+    """Reports TODO comments."""
+
+    @property
+    def metadata(self) -> PluginMetadata:
+        return PluginMetadata(
+            name="todo-finder",
+            version="1.0.0",
+            description="Finds TODO comments",
+            plugin_type=PluginType.ANALYZER,
+        )
+
+    async def initialize(self, config: Dict[str, Any]) -> bool:
+        self.configure(config)
+        return True
+
+    async def shutdown(self) -> None:
+        self._config.clear()
+
+    def supported_extensions(self) -> List[str]:
+        return [".py", ".js", ".ts"]
+
+    async def analyze(self, file_path: str, content: str, context: Dict[str, Any]) -> Dict[str, Any]:
+        lines = [i + 1 for i, line in enumerate(content.split("\n")) if "TODO" in line]
         return {
-            "plugin": self.get_name(),
-            "issues": issues,
-            "metrics": {
-                "todo_count": code.count("TODO")
-            }
+            "issues": [{"type": "todo_found", "severity": "low", "line": n} for n in lines],
+            "metrics": {"todo_count": len(lines)},
         }
 ```
 
 ### Using Plugins
 
 ```python
+import asyncio
+
 from src.plugins.plugin_manager import PluginManager
-from my_plugin import MyCustomAnalyzer
 
-# Initialize plugin manager
-manager = PluginManager()
 
-# Register plugin
-plugin = MyCustomAnalyzer()
-manager.register_plugin(plugin)
+async def main():
+    manager = PluginManager()
+    await manager.load_plugin(TodoFinder)
 
-# List available plugins
-plugins = manager.list_plugins()
-print(f"Available plugins: {plugins}")
+    print(manager.list_plugins())
 
-# Run specific plugin
-result = manager.run_plugin("my-analyzer", code, language="python")
-print(result)
+    results = await manager.execute_analyzers("app.py", "# TODO: fix\n", {})
+    print(results["todo-finder"])
 
-# Run all plugins
-results = manager.run_all_plugins(code, language="python")
+
+asyncio.run(main())
 ```
 
 ### Built-in Example Plugins
 
+`src.plugins.example_plugins` ships working plugins for each base class:
+
+- `CodeQualityPlugin` (analyzer): duplicate blocks, unused definitions, functions over 50 lines
+- `MetricsCollectorPlugin` (analyzer): line counts, complexity, maintainability index
+- `JSONReportPlugin` and `HTMLReportPlugin` (exporters): write a report file; the HTML report escapes every value
+- `GitLabIssuePlugin` (hook): opens a GitLab issue when the `analysis.complete` hook fires; needs `token` and `project_id` in its config
+
 ```python
-from src.plugins.example_plugins import (
-    CodeQualityPlugin,
-    MetricsCollectorPlugin,
-    JSONReportPlugin,
-    HTMLReportPlugin
-)
+import asyncio
 
-# Code quality analysis
-quality = CodeQualityPlugin()
-result = quality.analyze(code, "python")
-print(f"Quality score: {result['quality_score']}")
-print(f"Issues: {result['issues']}")
+from src.plugins.example_plugins import CodeQualityPlugin, JSONReportPlugin
+from src.plugins.plugin_manager import PluginManager
 
-# Metrics collection
-metrics = MetricsCollectorPlugin()
-result = metrics.analyze(code, "python")
-print(f"LOC: {result['loc']}")
-print(f"Complexity: {result['complexity']}")
-print(f"Maintainability: {result['maintainability']}")
+
+async def main():
+    manager = PluginManager()
+    await manager.load_plugin(CodeQualityPlugin)
+    await manager.load_plugin(JSONReportPlugin)
+
+    code = "def used():\n    return 1\n\nprint(used())\n"
+    results = await manager.execute_analyzers("app.py", code, {})
+    print(results["code-quality"]["quality_score"])
+
+    await manager.execute_exporters(results, "reports/quality.json", "json", {})
+
+
+asyncio.run(main())
 ```
 
-### Creating Report Plugins
+### Creating Exporter Plugins
 
 ```python
-from src.plugins.plugin_base import ReportPlugin
+from pathlib import Path
+from typing import Any, Dict, List
 
-class MarkdownReportPlugin(ReportPlugin):
-    """Generate Markdown reports."""
-    
-    def get_name(self) -> str:
-        return "markdown-report"
-    
-    def get_version(self) -> str:
-        return "1.0.0"
-    
-    def get_description(self) -> str:
-        return "Generate Markdown format reports"
-    
-    def generate_report(self, analysis_results: Dict[str, Any], **kwargs) -> str:
-        """Generate markdown report."""
-        md = "# Analysis Report\n\n"
-        md += f"**Total Issues:** {len(analysis_results.get('issues', []))}\n\n"
-        
-        for issue in analysis_results.get('issues', []):
-            md += f"- **{issue['severity']}**: {issue['message']}\n"
-        
-        return md
-    
-    def get_supported_formats(self) -> list:
+from src.plugins.plugin_base import ExporterPlugin, PluginMetadata, PluginType
+
+
+class MarkdownReportPlugin(ExporterPlugin):
+    """Writes a Markdown report."""
+
+    @property
+    def metadata(self) -> PluginMetadata:
+        return PluginMetadata(
+            name="markdown-report",
+            version="1.0.0",
+            description="Generate Markdown format reports",
+            plugin_type=PluginType.EXPORTER,
+        )
+
+    async def initialize(self, config: Dict[str, Any]) -> bool:
+        return True
+
+    async def shutdown(self) -> None:
+        return None
+
+    def supported_formats(self) -> List[str]:
         return ["markdown", "md"]
+
+    async def export(self, data: Dict[str, Any], output_path: str, options: Dict[str, Any]) -> str:
+        issues = data.get("issues", [])
+        body = "# Analysis Report\n\n" + f"**Total Issues:** {len(issues)}\n\n"
+        body += "".join(f"- **{i['severity']}**: {i.get('description', i['type'])}\n" for i in issues)
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+        return str(path)
 ```
 
 ---
