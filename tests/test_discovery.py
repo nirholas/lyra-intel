@@ -14,6 +14,8 @@ import json
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, Mock, patch
 
+pytest.importorskip("aiohttp", reason="the discovery extra (aiohttp) is not installed")
+
 from src.discovery.github_scanner import (
     GitHubScanner,
     GitHubScanConfig,
@@ -566,3 +568,43 @@ class TestIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# =============================================================================
+# Regression tests
+# =============================================================================
+
+class TestPromptRendering:
+    """The prompt templates hold literal JSON braces."""
+
+    def test_tool_extraction_prompt_embeds_code_and_keeps_json_example(self):
+        from src.discovery.analyzer import TOOL_EXTRACTION_PROMPT, render_prompt
+
+        code = 'const t = { name: "x", handler: () => {} };'
+        prompt = render_prompt(TOOL_EXTRACTION_PROMPT, code)
+
+        assert code in prompt
+        assert '"tools": [' in prompt
+        assert "{code}" not in prompt
+
+
+class TestSearchPagination:
+    """search_repositories must stop on the last page."""
+
+    @pytest.mark.asyncio
+    async def test_stops_after_a_short_page(self):
+        scanner = GitHubScanner(GitHubScanConfig(github_token="test-token"))
+        item = {
+            "full_name": "test/mcp-crypto", "html_url": "https://github.com/test/mcp-crypto",
+            "description": "d", "stargazers_count": 1, "forks_count": 0, "watchers_count": 1,
+            "open_issues_count": 0, "default_branch": "main", "topics": [], "language": "Python",
+            "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-15T00:00:00Z",
+            "pushed_at": "2024-01-14T00:00:00Z", "owner": {"type": "User"},
+        }
+
+        with patch.object(scanner, "_api_request", new_callable=AsyncMock) as api:
+            api.return_value = {"items": [item], "total_count": 1}
+            await scanner.search_repositories("mcp", days_back=7)
+
+        assert api.await_count == 1
+        await scanner.close()

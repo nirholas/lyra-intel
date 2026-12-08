@@ -325,6 +325,7 @@ class GitHubScanner:
         
         repos: List[DiscoveredRepo] = []
         page = 1
+        fetched = 0
         per_page = min(100, max_res)  # GitHub max is 100 per page
         
         while len(repos) < max_res:
@@ -348,6 +349,7 @@ class GitHubScanner:
             items = data.get("items", [])
             if not items:
                 break
+            fetched += len(items)
             
             for item in items:
                 if len(repos) >= max_res:
@@ -369,6 +371,11 @@ class GitHubScanner:
                 self._stats["repos_found"] += 1
             
             page += 1
+            
+            # A short page or a reached total_count is the last page: another
+            # request would only spend rate limit to learn nothing new.
+            if len(items) < per_page or fetched >= data.get("total_count", fetched + 1):
+                break
             
             # GitHub only returns first 1000 results
             if page > 10:

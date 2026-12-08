@@ -223,6 +223,15 @@ CODE:
 """
 
 
+def render_prompt(template: str, code: str) -> str:
+    """
+    Insert source code into a prompt template at its ``{code}`` marker.
+
+    The templates contain literal JSON braces, so ``str.format`` cannot be used.
+    """
+    return template.replace("{code}", code)
+
+
 class ToolAnalyzer:
     """
     AI-powered analyzer for MCP repositories.
@@ -429,7 +438,7 @@ class ToolAnalyzer:
             logger.warning(f"File too large, truncating: {len(code)} bytes")
             code = code[:self.config.max_file_size]
         
-        prompt = TOOL_EXTRACTION_PROMPT.format(code=code)
+        prompt = render_prompt(TOOL_EXTRACTION_PROMPT, code)
         
         try:
             response = await self._call_ai(prompt)
