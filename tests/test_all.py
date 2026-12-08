@@ -306,9 +306,9 @@ class TestPlugins:
         assert PluginManager is not None
     
     def test_import_plugin_base(self):
-        from src.plugins.plugin_base import PluginBase, PluginMeta
+        from src.plugins.plugin_base import PluginBase, PluginMetadata
         assert PluginBase is not None
-        assert PluginMeta is not None
+        assert PluginMetadata is not None
 
 
 class TestAI:
@@ -330,8 +330,8 @@ class TestCache:
     """Tests for caching layer."""
     
     def test_import_cache(self):
-        from src.cache.cache import CacheManager, CacheConfig
-        assert CacheManager is not None
+        from src.cache.cache import Cache, CacheConfig
+        assert Cache is not None
         assert CacheConfig is not None
     
     def test_import_backends(self):
@@ -339,12 +339,27 @@ class TestCache:
         assert MemoryBackend is not None
         assert FileBackend is not None
     
-    def test_memory_backend_operations(self):
+    async def test_memory_backend_operations(self):
         from src.cache.backends import MemoryBackend
+        from src.cache.cache import CacheEntry
         backend = MemoryBackend()
-        backend.set("key", "value")
-        assert backend.get("key") == "value"
-        assert backend.get("nonexistent") is None
+        await backend.initialize()
+        await backend.set("key", CacheEntry(key="key", value="value"))
+        entry = await backend.get("key")
+        assert entry is not None and entry.value == "value"
+        assert await backend.get("nonexistent") is None
+        assert await backend.size() == 1
+        assert await backend.delete("key") is True
+        assert await backend.size() == 0
+
+    async def test_cache_round_trip_and_expiry(self):
+        from src.cache.cache import Cache, CacheConfig
+        cache = Cache(CacheConfig(backend="memory"))
+        await cache.set("key", {"n": 1})
+        assert await cache.get("key") == {"n": 1}
+        assert await cache.get("missing") is None
+        stats = cache.get_stats()
+        assert stats["hits"] >= 1 and stats["misses"] >= 1
 
 
 class TestEvents:

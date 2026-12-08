@@ -130,4 +130,10 @@ warn_unused_configs = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = [
+    "asyncio: coroutine test (run by pytest-asyncio, or by tests/conftest.py without it)",
+    "integration: end-to-end workflow tests",
+    "slow: tests with a performance budget",
+]
