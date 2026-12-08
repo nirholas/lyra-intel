@@ -210,7 +210,7 @@ class SecurityScanner:
                 "title": "Eval Usage",
                 "category": VulnerabilityCategory.CODE_QUALITY,
                 "severity": VulnerabilityLevel.HIGH,
-                "pattern": r'(?<!#.*)\beval\s*\(',
+                "pattern": r'^(?![ \t]*(?:#|//))[^\n]*?\beval\s*\(',
                 "description": "Use of eval() function detected",
                 "recommendation": "Avoid eval() and use safer alternatives",
                 "cwe_id": "CWE-95",
