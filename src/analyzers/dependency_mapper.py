@@ -153,7 +153,7 @@ class DependencyMapper:
             if "error" in result:
                 continue
             
-            file_path = result.get("file_path", "")
+            file_path = self._node_key(result.get("file_path", ""), root)
             nodes[file_path] = {
                 "language": result.get("language"),
                 "metrics": result.get("metrics", {}),
@@ -168,7 +168,8 @@ class DependencyMapper:
                 continue
                 
             source_file = result.get("file_path", "")
-            
+            source_key = self._node_key(source_file, root)
+
             for imp in result.get("imports", []):
                 target = self._resolve_import(
                     imp.get("module", ""),
@@ -182,7 +183,7 @@ class DependencyMapper:
                 
                 for name in imp.get("names", []):
                     edges.append(Dependency(
-                        source_file=source_file,
+                        source_file=source_key,
                         source_unit=None,
                         target_file=target or imp.get("module", ""),
                         target_unit=name if name != "*" else None,
@@ -193,6 +194,14 @@ class DependencyMapper:
         
         return DependencyGraph(nodes=nodes, edges=edges)
     
+    @staticmethod
+    def _node_key(file_path: str, root: Path) -> str:
+        """Key a file by its path relative to the repo root, matching resolved import targets."""
+        try:
+            return str(Path(file_path).resolve().relative_to(root))
+        except ValueError:
+            return file_path
+
     def _resolve_import(
         self,
         module: str,
