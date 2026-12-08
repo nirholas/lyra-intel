@@ -7,13 +7,22 @@ Designed for cloud-scale processing with enterprise-grade scalability.
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
 from enum import Enum
 from pathlib import Path
 import json
 
+from ..analyzers.ast_analyzer import ASTAnalyzer, ASTAnalyzerConfig
+from ..analyzers.dependency_mapper import DependencyMapper, DependencyMapperConfig
+from ..analyzers.pattern_detector import PatternDetector, PatternDetectorConfig
+from ..collectors.file_crawler import CrawlerConfig, FileCrawler
+from ..collectors.git_collector import GitCollector, GitCollectorConfig
+
 logger = logging.getLogger(__name__)
+
+DOC_EXTENSIONS = {".md", ".rst", ".txt", ".adoc"}
 
 
 class AnalysisScope(Enum):
@@ -184,74 +193,141 @@ class LyraIntelEngine:
             scope=AnalysisScope.REPOSITORY,
             target=repo_path,
         )
-        
+        started = time.monotonic()
+
         try:
             # Phase 1: File collection
             files = await self._collect_files(repo_path)
             result.metrics["total_files"] = len(files)
-            
+            result.metrics["total_lines"] = sum(f.get("line_count") or 0 for f in files)
+
             # Phase 2: Code analysis
-            if self.config.enable_ast_analysis:
+            ast_results: Dict[str, Any] = {"results": [], "total_nodes": 0}
+            if self.config.enable_ast_analysis or self.config.enable_dependency_graph \
+                    or self.config.enable_pattern_detection:
                 ast_results = await self._analyze_ast(files)
+            if self.config.enable_ast_analysis:
                 result.metrics["ast_nodes"] = ast_results.get("total_nodes", 0)
-                
+
             # Phase 3: Dependency mapping
             if self.config.enable_dependency_graph:
-                deps = await self._map_dependencies(files)
+                deps = await self._map_dependencies(ast_results.get("results", []), repo_path)
                 result.metrics["dependencies"] = len(deps)
-                
+
             # Phase 4: Git history
             if self.config.enable_git_history:
                 history = await self._analyze_git_history(repo_path)
                 result.metrics["commits"] = history.get("total_commits", 0)
-                
+
             # Phase 5: Documentation mapping
             if self.config.enable_doc_mapping:
                 docs = await self._map_documentation(files)
                 result.metrics["doc_files"] = len(docs)
-                
+
             # Phase 6: Pattern detection
             if self.config.enable_pattern_detection:
-                patterns = await self._detect_patterns(files)
+                patterns = await self._detect_patterns(files, ast_results.get("results", []))
                 result.metrics["patterns_found"] = len(patterns)
-                
+
         except Exception as e:
             logger.error(f"Analysis failed: {e}")
             result.success = False
             result.errors.append(str(e))
-            
+
+        result.duration_seconds = time.monotonic() - started
         return result
     
     async def _collect_files(self, repo_path: str) -> List[Dict[str, Any]]:
-        """Collect all files from repository."""
-        # Implementation will use collectors module
-        return []
-    
+        """Collect all files from the repository."""
+        if not Path(repo_path).is_dir():
+            raise FileNotFoundError(f"Repository path is not a directory: {repo_path}")
+        crawler = FileCrawler(CrawlerConfig(max_workers=self.config.max_workers))
+        files = await crawler.collect_all(repo_path)
+        return [f.to_dict() for f in files]
+
     async def _analyze_ast(self, files: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Analyze AST of source files."""
-        # Implementation will use analyzers module
-        return {}
-    
-    async def _map_dependencies(self, files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Map dependencies between files."""
-        # Implementation will use analyzers module
-        return []
-    
+        """Analyze the AST of every source file in a supported language."""
+        analyzer = ASTAnalyzer(ASTAnalyzerConfig(max_workers=self.config.max_workers))
+        source_paths = [
+            f["path"] for f in files
+            if not f.get("is_binary") and analyzer.get_language(f["path"])
+        ]
+        analyzed = await analyzer.analyze_files(source_paths)
+        results = [r for r in analyzed if "error" not in r]
+        failures = [r["error"] for r in analyzed if "error" in r]
+        for failure in failures:
+            logger.debug(f"AST analysis skipped a file: {failure}")
+        summary = analyzer.get_summary(results)
+        return {
+            "results": results,
+            "failed_files": len(failures),
+            "total_nodes": summary["total_code_units"],
+            "summary": summary,
+        }
+
+    async def _map_dependencies(
+        self, ast_results: List[Dict[str, Any]], repo_path: str
+    ) -> List[Dict[str, Any]]:
+        """Map import dependencies between files."""
+        mapper = DependencyMapper(DependencyMapperConfig(max_workers=self.config.max_workers))
+        graph = await mapper.map_dependencies(ast_results, repo_path)
+        return [edge.to_dict() for edge in graph.edges]
+
     async def _analyze_git_history(self, repo_path: str) -> Dict[str, Any]:
-        """Analyze git commit history."""
-        # Implementation will use collectors module
-        return {}
-    
+        """Analyze git commit history. A directory outside any git repository has none."""
+        resolved = Path(repo_path).resolve()
+        if not any((p / ".git").exists() for p in [resolved, *resolved.parents]):
+            return {"total_commits": 0}
+        collector = GitCollector(GitCollectorConfig(
+            max_workers=self.config.max_workers,
+            include_file_changes=False,
+            include_diff_stats=False,
+        ))
+        commits = await collector.get_all_commits(str(resolved))
+        stats = await collector.get_stats(commits)
+        stats["total_commits"] = len(commits)
+        return stats
+
     async def _map_documentation(self, files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Map documentation to code."""
-        # Implementation will use analyzers module
-        return []
-    
-    async def _detect_patterns(self, files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Detect code patterns and anti-patterns."""
-        # Implementation will use analyzers module
-        return []
-    
+        """Map documentation files to the source files they reference by path."""
+        analyzer = ASTAnalyzer()
+        source_paths = [
+            f["relative_path"] for f in files
+            if not f.get("is_binary") and analyzer.get_language(f["path"])
+        ]
+        docs = []
+        for f in files:
+            if f.get("is_binary") or f.get("extension", "").lower() not in DOC_EXTENSIONS:
+                continue
+            try:
+                text = Path(f["path"]).read_text(encoding="utf-8", errors="ignore")
+            except OSError as e:
+                logger.warning(f"Could not read documentation file {f['path']}: {e}")
+                continue
+            docs.append({
+                "path": f["relative_path"],
+                "references": [p for p in source_paths if p in text],
+            })
+        return docs
+
+    async def _detect_patterns(
+        self, files: List[Dict[str, Any]], ast_results: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Detect code patterns and anti-patterns in source files."""
+        analyzer = ASTAnalyzer()
+        detector = PatternDetector(PatternDetectorConfig(max_workers=self.config.max_workers))
+        source_paths = [
+            f["path"] for f in files
+            if not f.get("is_binary") and analyzer.get_language(f["path"])
+        ]
+        ast_by_path = {r.get("file_path"): r for r in ast_results}
+        matches_by_file = await detector.detect_in_files(source_paths, ast_by_path)
+        return [
+            match.to_dict()
+            for matches in matches_by_file.values()
+            for match in matches
+        ]
+
     async def analyze_multi_repo(self, repos: List[str]) -> List[AnalysisResult]:
         """
         Analyze multiple repositories in parallel.
@@ -266,10 +342,22 @@ class LyraIntelEngine:
             return await asyncio.gather(*tasks)
     
     async def _cloud_parallel_analyze(self, repos: List[str]) -> List[AnalysisResult]:
-        """Distribute analysis across cloud worker fleet."""
-        logger.info(f"Distributing {len(repos)} repos across {self.config.max_cloud_workers} workers")
-        # Cloud distribution logic will be implemented
-        return []
+        """Analyze repositories with bounded concurrency.
+
+        Remote dispatch needs a deployed worker cluster, so every repository is
+        analyzed by this process, at most ``max_workers`` at a time, and each
+        gets a result.
+        """
+        logger.info(
+            f"Analyzing {len(repos)} repos with {self.config.max_workers} concurrent workers"
+        )
+        semaphore = asyncio.Semaphore(self.config.max_workers)
+
+        async def bounded(repo: str) -> AnalysisResult:
+            async with semaphore:
+                return await self.analyze_repository(repo)
+
+        return list(await asyncio.gather(*(bounded(repo) for repo in repos)))
     
     def generate_report(self, results: List[AnalysisResult]) -> str:
         """Generate comprehensive analysis report."""
