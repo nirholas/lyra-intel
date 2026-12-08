@@ -14,8 +14,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import logging
 import math
+import re
 
 logger = logging.getLogger(__name__)
+
+STEM_LENGTH = 6
+STOP_WORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "def", "for", "from", "in",
+    "is", "it", "of", "on", "or", "pass", "self", "that", "the", "this", "to",
+    "with",
+})
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def _tokenize(text: str) -> List[str]:
+    """Split text into lowercase identifier words, dropping stop words."""
+    words = re.split(r"[^A-Za-z0-9]+", _CAMEL_BOUNDARY.sub(" ", text))
+    return [w.lower() for w in words if w and w.lower() not in STOP_WORDS]
 
 
 @dataclass
@@ -46,7 +61,8 @@ class SearchConfig:
     """Configuration for semantic search."""
     embedding_dim: int = 384  # Default for small models
     max_results: int = 20
-    similarity_threshold: float = 0.5
+    similarity_threshold: float = 0.5  # Applies to sentence-transformer embeddings
+    fallback_similarity_threshold: float = 0.15  # Lexical fallback scores sit lower
     chunk_size: int = 500  # Characters per chunk
     chunk_overlap: int = 100
     use_gpu: bool = False
@@ -84,54 +100,32 @@ class SemanticSearch:
     
     def _simple_embed(self, text: str) -> List[float]:
         """
-        Create a simple embedding using character/word statistics.
-        
-        This is a fallback when ML libraries aren't available.
-        Real implementation would use sentence-transformers.
+        Embed text as a signed, hashed bag of identifier tokens.
+
+        This is the lexical fallback used when sentence-transformers is not
+        installed. Identifiers are split on snake_case, camelCase and
+        punctuation, stop words are dropped, and each token is truncated to a
+        shared stem so "authenticate" and "authentication" land in the same
+        bucket. Term frequencies are damped with 1 + log(tf) and the vector is
+        L2-normalised, so cosine similarity measures shared vocabulary.
         """
-        # Normalize text
-        text = text.lower()
-        
-        # Create feature vector
-        features = []
-        
-        # Character frequency features (26 letters + 10 digits + common symbols)
-        chars = "abcdefghijklmnopqrstuvwxyz0123456789_()[]{}.:;,!?"
-        text_len = max(len(text), 1)
-        for char in chars:
-            features.append(text.count(char) / text_len)
-        
-        # Word-level features
-        words = text.split()
-        num_words = max(len(words), 1)
-        
-        # Average word length
-        if words:
-            features.append(sum(len(w) for w in words) / num_words / 20)
-        else:
-            features.append(0)
-        
-        # Code-specific keywords
-        code_keywords = [
-            "def", "function", "class", "if", "else", "for", "while",
-            "return", "import", "from", "async", "await", "try", "except",
-            "const", "let", "var", "public", "private", "static"
-        ]
-        for keyword in code_keywords:
-            features.append(1.0 if keyword in words else 0.0)
-        
-        # Normalize to unit vector
-        magnitude = math.sqrt(sum(f * f for f in features))
+        counts: Dict[str, int] = {}
+        for token in _tokenize(text):
+            stem = token[:STEM_LENGTH]
+            counts[stem] = counts.get(stem, 0) + 1
+
+        vector = [0.0] * self.config.embedding_dim
+        for stem, count in counts.items():
+            digest = hashlib.md5(stem.encode()).digest()
+            bucket = int.from_bytes(digest[:4], "big") % self.config.embedding_dim
+            sign = 1.0 if digest[4] & 1 else -1.0
+            vector[bucket] += sign * (1.0 + math.log(count))
+
+        magnitude = math.sqrt(sum(v * v for v in vector))
         if magnitude > 0:
-            features = [f / magnitude for f in features]
-        
-        # Pad or truncate to embedding_dim
-        while len(features) < self.config.embedding_dim:
-            features.append(0.0)
-        features = features[:self.config.embedding_dim]
-        
-        return features
-    
+            vector = [v / magnitude for v in vector]
+        return vector
+
     def embed(self, text: str) -> List[float]:
         """
         Generate embedding for text.
@@ -213,11 +207,17 @@ class SemanticSearch:
         # Embed query
         query_embedding = self.embed(query)
         
+        threshold = (
+            self.config.fallback_similarity_threshold
+            if self._use_simple_embeddings
+            else self.config.similarity_threshold
+        )
+
         # Calculate similarities
         similarities = []
         for doc_id, doc_embedding in self._embeddings.items():
             score = self._cosine_similarity(query_embedding, doc_embedding)
-            if score >= self.config.similarity_threshold:
+            if score >= threshold:
                 similarities.append((doc_id, score))
         
         # Sort by score
