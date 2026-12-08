@@ -210,6 +210,11 @@ class APIServer:
         """Stop the API server."""
         if self._server:
             self._server.shutdown()
+            self._server.server_close()
+            if self._thread:
+                self._thread.join(timeout=5)
+            self._server = None
+            self._thread = None
             logger.info("API server stopped")
     
     # Route handlers
