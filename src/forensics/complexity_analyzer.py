@@ -330,9 +330,10 @@ class ComplexityAnalyzer:
             
             # Add complexity for control structures
             for keyword in increment_keywords:
-                if keyword in ["&&", "||"]:
+                if not keyword.replace(" ", "").isalnum():
+                    # Symbolic operators have no word boundaries, so count them literally.
                     complexity += stripped.count(keyword)
-                elif re.search(rf"\b{keyword}\b", stripped):
+                elif re.search(rf"\b{re.escape(keyword)}\b", stripped):
                     complexity += 1 + nesting_level  # Nested structures add more complexity
             
             # Check for nesting decrease
