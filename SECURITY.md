@@ -2,7 +2,7 @@
 
 ## Overview
 
-lyra-intel: Lyra Intel is an intelligence platform designed to analyze repositories of any size - from small projects to enterprise monorepos with millions of lines of code. With 70+ components, it provides end-to-end analysis, security scanning, AI integration, and more. 
+Lyra Intel is a Python codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning, with an MCP server for Claude.
 
 ## Reporting a Vulnerability
 

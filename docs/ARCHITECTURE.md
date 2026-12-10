@@ -19,7 +19,7 @@ Complete technical architecture and design documentation.
 
 Lyra Intel is a modular, scalable code intelligence platform built with:
 
-- **Core Engine**: Python 3.9+ with asyncio for high performance
+- **Core Engine**: Python 3.10+ with asyncio for high performance
 - **Analyzers**: Pluggable AST-based code analyzers
 - **Storage**: Multi-backend support (Redis, PostgreSQL, S3)
 - **API Layer**: FastAPI for REST/WebSocket endpoints
@@ -556,7 +556,7 @@ SecurityScanner:
 
 ### Backend
 
-- **Language**: Python 3.9+
+- **Language**: Python 3.10+
 - **Framework**: FastAPI
 - **Async**: asyncio, aiohttp
 - **Parsing**: ast, tree-sitter

@@ -65,4 +65,4 @@ npm run watch  # Watch mode for development
 
 ## License
 
-MIT License
+Proprietary. All rights reserved. See the LICENSE file in the repository root.

@@ -9,14 +9,14 @@
 git clone https://github.com/nirholas/lyra-intel.git
 cd lyra-intel
 
-# 2. Install (requires Python 3.9+)
+# 2. Install (requires Python 3.10+)
 pip install -e .
 
 # 3. Quick scan - see what Lyra Intel finds in 30 seconds
 python cli.py scan /path/to/any/code
 
 # 4. Full analysis - comprehensive report
-python cli.py analyze /path/to/code --output ./results.json
+python cli.py analyze /path/to/code --json > results.json
 
 # 5. View results
 cat results.json | jq .  # Pretty print the JSON

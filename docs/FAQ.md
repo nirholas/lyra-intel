@@ -23,32 +23,18 @@ Lyra Intel is a comprehensive code intelligence platform that analyzes codebases
 
 ### What languages does it support?
 
-**Core support:**
-- Python
-- JavaScript/TypeScript
-- Go
-- Rust
-- Java
-
-**Extended parsers:**
-- C++ (templates, inheritance, STL)
-- C# (async/await, LINQ, properties)
-- Ruby (mixins, metaprogramming)
-- PHP (traits, namespaces)
+- Python: parsed with the `ast` module (functions, classes, imports, complexity).
+- JavaScript and TypeScript: parsed with regular expressions, so structure extraction is approximate.
+- Go, Rust and Java: recognized, with line and comment counts only.
+- C++, C#, Ruby and PHP: parser modules exist in `src/analyzers/` but are not wired into the engine.
 
 ### Is it open source?
 
-Yes, Lyra Intel is open source under the MIT License.
+No. The source is public on GitHub, but the LICENSE file is proprietary and reserves all rights. Ask the owner for written permission before you use, copy, modify or distribute it.
 
 ### How is it different from other code analysis tools?
 
-**Key differentiators:**
-- **Comprehensive**: 70+ components covering analysis, security, metrics, visualization
-- **Scalable**: From single files to enterprise monorepos
-- **ML-Powered**: Semantic code search using sentence transformers
-- **Extensible**: Plugin system for custom analyzers
-- **Modern**: WebSocket streaming, React dashboard, IDE extensions
-- **Cloud-Ready**: Kubernetes, Terraform, auto-scaling support
+It is a local engine plus CLI that combines code structure, dependency graphs, complexity, dead code, git history and a pattern-based security scanner in one tool, and it exposes the same analysis to Claude through an MCP server. It is a pattern scanner, not a replacement for a dedicated SAST product. See the README for what each command does.
 
 ---
 
@@ -57,7 +43,7 @@ Yes, Lyra Intel is open source under the MIT License.
 ### What are the system requirements?
 
 **Minimum:**
-- Python 3.9+
+- Python 3.10+
 - 2GB RAM
 - 1GB disk space
 
@@ -315,7 +301,7 @@ Yes, multiple formats:
 ### Import errors
 
 **Solutions:**
-1. Ensure Python 3.9+ is installed
+1. Ensure Python 3.10+ is installed
 2. Install all dependencies: `pip install -e .`
 3. Check for conflicting packages
 

@@ -37,7 +37,7 @@ This provides:
 For comprehensive analysis:
 
 ```bash
-python cli.py analyze /path/to/your/repo --output ./results.json
+python cli.py analyze /path/to/your/repo --json > results.json
 ```
 
 This generates:
@@ -101,22 +101,20 @@ The API will be available at `http://localhost:8080/api/v1/`
 
 Test it:
 ```bash
-curl http://localhost:8080/api/v1/health
+curl http://localhost:8080/health
 ```
 
 ## Common Commands
 
 ```bash
-# Analyze with specific features
-python cli.py analyze /path/to/repo \
-  --features security,dependencies,patterns \
-  --output results.json
+# Analyze into a chosen output directory and capture the JSON metrics
+python cli.py analyze /path/to/repo --output ./lyra-output --json > results.json
 
 # Generate HTML report
-python cli.py report /path/to/repo --output report.html
+python cli.py report /path/to/repo --format html --output report.html
 
 # Export dependency graph
-python cli.py graph /path/to/repo --format dot --output deps.dot
+python cli.py knowledge-graph /path/to/repo --export graph.json
 
 # Check analysis status
 python cli.py status
@@ -166,7 +164,7 @@ pip install -r requirements.txt
 ```
 
 ### Python Version
-Requires Python 3.9 or higher:
+Requires Python 3.10 or higher:
 ```bash
 python --version
 ```

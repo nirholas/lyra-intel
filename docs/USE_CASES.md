@@ -21,7 +21,7 @@ Real-world scenarios and proven workflows for getting the most out of Lyra Intel
 
 ### Prerequisites
 
-- Python 3.9+ installed
+- Python 3.10+ installed
 - Lyra Intel installed (`pip install lyra-intel`)
 - Git repository cloned locally
 - 30 minutes for initial scan
