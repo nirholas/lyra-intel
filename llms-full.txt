@@ -1,18 +1,47 @@
-# lyra-intel
+# Lyra Intel
 
-> Lyra Intel is an intelligence platform designed to analyze repositories of any size - from small projects to enterprise monorepos with millions of lines of code. With 70+ components, it provides end-to-end analysis, security scanning, AI integration, and more. 
+> Lyra Intel is a Python codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning, with an MCP server for Claude and other MCP clients.
 
 ## Overview
 
-lyra-intel is an open-source project by nirholas. Lyra Intel is an intelligence platform designed to analyze repositories of any size - from small projects to enterprise monorepos with millions of lines of code. With 70+ components, it provides end-to-end analysis, security scanning, AI integration, and more. 
+Lyra Intel analyzes a repository on disk. The engine lives in `src/` (collectors, analyzers, security scanner, forensics, knowledge graph, reports, REST API server, dashboard). `cli.py` is the command line entry point. `mcp-server/` is the npm package `lyra-intel-mcp`, a stdio MCP server that runs the Python CLI.
+
+## Install
+
+Python 3.10 or newer. Not published on PyPI.
+
+    git clone https://github.com/nirholas/lyra-intel.git
+    cd lyra-intel
+    pip install -e .
+
+## Commands
+
+    python cli.py scan /path/to/repo
+    python cli.py analyze /path/to/repo --json > results.json
+    python cli.py complexity /path/to/repo
+    python cli.py dead-code /path/to/repo
+    python cli.py security /path/to/repo --output security-report.md
+    python cli.py search "pattern" /path/to/repo
+
+`python cli.py --help` lists all commands.
+
+## Language support
+
+Python is parsed with the `ast` module. JavaScript and TypeScript are parsed with regular expressions. Go, Rust and Java files get line and comment counts only.
+
+## Security scanner
+
+17 built-in pattern rules (hardcoded secrets, SQL injection, XSS, command injection, eval, path traversal, unsafe deserialization, weak hashes, missing authentication, SSRF, debug mode), a small dependency advisory table and custom rules.
+
+## MCP
+
+Local stdio server: `npx -y lyra-intel-mcp` with `LYRA_REPO_PATH` pointing at a clone. 12 tools: analyze-codebase, search-code, get-complexity, get-security-issues, diff-analyze, generate-docs, forensic-scan and five discovery tools.
+
+Hosted Streamable HTTP endpoint: https://modelcontextprotocol.name/mcp/lyra-intel (six GitHub-API tools for public repositories).
 
 ## Repository
 
 - URL: https://github.com/nirholas/lyra-intel
 - Language: Python
-- License: MIT
+- License: proprietary, all rights reserved (see LICENSE)
 - Author: nirholas
-
-## Contributing
-
-Contributions are welcome. See CONTRIBUTING.md for guidelines.

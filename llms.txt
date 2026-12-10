@@ -1,9 +1,17 @@
-# lyra-intel
+# Lyra Intel
 
-> Lyra Intel is an intelligence platform designed to analyze repositories of any size - from small projects to enterprise monorepos with millions of lines of code. With 70+ components, it provides end-to-end analysis, security scanning, AI integration, and more. 
+> Lyra Intel is a Python codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning, with an MCP server for Claude and other MCP clients.
 
-## Links
+Python 3.10+. Not on PyPI: install from a clone with `pip install -e .`. License: proprietary, all rights reserved (see LICENSE).
+
+## Docs
+
+- [README](https://github.com/nirholas/lyra-intel/blob/main/README.md): install, commands, MCP setup, FAQ
+- [MCP server](https://github.com/nirholas/lyra-intel/blob/main/mcp-server/README.md): the 12 tools of the npm package lyra-intel-mcp
+- [Full text for LLMs](https://raw.githubusercontent.com/nirholas/lyra-intel/main/llms-full.txt)
+- [Documentation site](https://lyra-intel.modelcontextprotocol.name)
+
+## Source
 
 - Repository: https://github.com/nirholas/lyra-intel
 - Author: https://github.com/nirholas
-- Full documentation: https://raw.githubusercontent.com/nirholas/lyra-intel/main/llms-full.txt

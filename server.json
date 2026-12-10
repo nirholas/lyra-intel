@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.nirholas/lyra-intel",
   "title": "Lyra Intel",
-  "description": "Analyze repos of any size - security scanning, code analysis, monorepo support",
-  "license": "MIT",
+  "description": "Hosted GitHub-API code analysis tools for public repositories: repo analysis, file tree, code search, file content, languages and recent commits.",
+  "license": "Proprietary",
   "authors": [
     {
       "name": "nich",
@@ -16,15 +16,9 @@
   },
   "version": "1.0.0",
   "links": {
-    "homepage": "https://github.com/nirholas/lyra-intel",
+    "homepage": "https://lyra-intel.modelcontextprotocol.name",
     "bugs": "https://github.com/nirholas/lyra-intel/issues"
   },
-  "icons": [
-    {
-      "url": "https://raw.githubusercontent.com/nirholas/g1t/d9a0ee206b8136472c04384905999369f198b3c9/milady.svg",
-      "type": "svg"
-    }
-  ],
   "remotes": [
     {
       "type": "streamable-http",
