@@ -92,7 +92,7 @@ class DocumentationMapper:
                 "sections": sections,
                 "code_refs": code_refs,
                 "keywords": keywords,
-                "content_hash": hashlib.md5(content.encode()).hexdigest(),
+                "content_hash": hashlib.sha256(content.encode()).hexdigest(),
             }
             
             # Update keyword index
@@ -122,7 +122,7 @@ class DocumentationMapper:
                 "docstrings": docstrings,
                 "comments": comments,
                 "entities": entities,
-                "content_hash": hashlib.md5(content.encode()).hexdigest(),
+                "content_hash": hashlib.sha256(content.encode()).hexdigest(),
             }
             
         except Exception as e:
