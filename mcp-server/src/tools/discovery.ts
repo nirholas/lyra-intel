@@ -11,6 +11,8 @@
 import { z } from 'zod';
 import { UnifiedTool } from './registry.js';
 import { spawn } from 'child_process';
+import * as path from 'path';
+import { resolveRepoRoot } from './cli-runner.js';
 
 // Schemas for discovery tools
 
@@ -50,7 +52,7 @@ async function runPythonDiscovery(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     // Build command arguments
-    const cmdArgs = ['python', '-m', 'src.discovery.cli', command];
+    const cmdArgs = [process.env.LYRA_PYTHON || 'python3', '-m', 'src.discovery.cli', command];
     
     for (const [key, value] of Object.entries(args)) {
       if (value !== undefined && value !== null) {
@@ -69,9 +71,10 @@ async function runPythonDiscovery(
 
     onProgress?.(`Running: ${cmdArgs.join(' ')}`);
 
+    const root = resolveRepoRoot();
     const proc = spawn(cmdArgs[0], cmdArgs.slice(1), {
-      cwd: process.cwd(),
-      env: { ...process.env },
+      cwd: root,
+      env: { ...process.env, PYTHONPATH: [root, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
     });
 
     let stdout = '';

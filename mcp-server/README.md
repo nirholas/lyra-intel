@@ -1,100 +1,77 @@
 # Lyra Intel MCP Server
 
-The Lyra Intel MCP (Model Context Protocol) server enables large language models like Claude to interact with Lyra Intel analysis capabilities directly.
+`lyra-intel-mcp` is a Model Context Protocol (MCP) server over stdio that lets Claude, Cursor and other MCP clients run Lyra Intel codebase analysis on a local checkout: metrics, complexity, code search, security scanning, git diff impact, generated docs and forensic scans. It exposes 12 tools.
 
-## Features
+## Requirements
 
-- **🔍 Codebase Analysis** - Run comprehensive analysis including AST parsing, dependency mapping, and complexity metrics
-- **🔎 Semantic Search** - ML-powered code search to find relevant implementations
-- **📊 Complexity Metrics** - Get cyclomatic, cognitive, and Halstead complexity scores
-- **🛡️ Security Scanning** - Detect vulnerabilities, secrets, and compliance issues
-- **🔬 Auto-Discovery** - Scan GitHub for new MCP crypto tools and submit to registry
-- **⏳ Streaming Progress** - Long-running operations stream progress updates to Claude
+- Node.js 18 or newer.
+- A clone of [nirholas/lyra-intel](https://github.com/nirholas/lyra-intel) with its Python dependencies installed (`pip install -e .`, Python 3.10+). The npm package contains only the MCP bridge. The four analysis tools (`analyze-codebase`, `search-code`, `get-complexity`, `get-security-issues`) and the discovery tools run the engine's `cli.py` and Python modules from that clone.
+- The five `discovery-*` tools also need `pip install -e ".[discovery]"` (adds aiohttp), and `GITHUB_TOKEN` is recommended for GitHub rate limits.
+- `LYRA_REPO_PATH`: absolute path to the clone. Without it the server looks for `cli.py` in the parent of its working directory, then in the working directory, and returns an error that says so when it finds none.
+- `LYRA_PYTHON` (optional): Python interpreter to use, default `python3`.
 
 ## Installation
 
-### Quick Start with Claude Code
-
 ```bash
-# Install globally for one-line setup
-npm install -g lyra-intel-mcp
+git clone https://github.com/nirholas/lyra-intel && cd lyra-intel && pip install -e .
 
-# Add to Claude Code
-claude mcp add lyra-intel -- lyra-intel-mcp
+# Claude Code
+claude mcp add lyra-intel -e LYRA_REPO_PATH="$(pwd)" -- npx -y lyra-intel-mcp
 ```
 
-### Claude Desktop
-
-Add to your Claude Desktop config file:
-
-**macOS/Linux**: `~/.config/claude/claude_desktop_config.json`
-**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+Claude Desktop (`claude_desktop_config.json`: `~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows):
 
 ```json
 {
   "mcpServers": {
     "lyra-intel": {
       "command": "npx",
-      "args": ["-y", "lyra-intel-mcp"]
+      "args": ["-y", "lyra-intel-mcp"],
+      "env": { "LYRA_REPO_PATH": "/absolute/path/to/lyra-intel" }
     }
   }
 }
 ```
 
-Then restart Claude Desktop completely.
+Restart the client after editing its config.
 
-### Local Development
+### From source
 
 ```bash
 cd mcp-server
 npm install
 npm run build
-npm start
+LYRA_REPO_PATH=.. npm start
 ```
 
-## Usage with Claude
+## Usage
 
-### Natural Language
+Ask in plain language, for example:
 
 ```
 "Analyze my project at /path/to/project for security issues"
-"Search for authentication patterns in the codebase"
-"Check complexity of the auth module"
+"Search for 'subprocess' in /path/to/project/src"
+"Check complexity of /path/to/project/src/auth"
 "Scan GitHub for new MCP crypto tools from the last 7 days"
-"Analyze the repo at github.com/owner/project for MCP tools"
 ```
 
 ## Tools Available
 
 ### Analysis Tools
 
-#### analyze-codebase
-Comprehensive codebase analysis with AST parsing, dependency graphs, and metrics.
+These run `cli.py` from the clone at `LYRA_REPO_PATH` and return its output.
 
-```
-Analyze /path/to/project at deep level focusing on security and complexity
-```
+#### analyze-codebase
+Analyze a local path. `depth` is `quick` (file, git and pattern scan), `standard` (default; engine metrics as JSON: files, lines, AST nodes, dependencies, commits, patterns) or `deep` (standard plus the complexity and security reports). `focusAreas` (`complexity`, `security`) appends those reports at any depth.
 
 #### search-code
-Semantic search using ML embeddings.
-
-```
-Search for "database connection handling" in src/
-```
+Search a directory for a literal string or a regular expression (`regex: true`). Parameters: `query`, `path` (default `.`), `regex`, `limit`. Returns file, line and matching text. This is text search, not embedding-based search.
 
 #### get-complexity
-Get complexity metrics for code.
-
-```
-Show complexity metrics for src/auth/
-```
+Cyclomatic complexity, maintainability and the most complex functions for a file or directory. Parameter: `path`.
 
 #### get-security-issues
-Scan for security vulnerabilities.
-
-```
-Find security issues in critical severity or higher
-```
+Security scan of a path (code patterns, hardcoded secrets, dependency advisories). Returns the findings report with severity, file, line, CWE and OWASP category. Parameter: `path`.
 
 ### Enhanced Tools
 
@@ -241,97 +218,41 @@ Get discovery module statistics.
 Show discovery statistics and recent runs
 ```
 
-## Integration with API
-
-The MCP server currently streams output and basic information. For full integration with the Lyra Intel REST API:
-
-1. Set your Lyra Intel API endpoint:
-```bash
-export LYRA_INTEL_API_URL=http://localhost:8000
-export LYRA_INTEL_API_KEY=your_api_key
-```
-
-2. Tools will automatically forward requests to the backend API
-
 ## Architecture
 
 ```
-Claude/LLM Client
-        ↓
-    MCP Protocol
-        ↓
-Lyra Intel MCP Server
-        ↓
-Lyra Intel REST API
-        ↓
-Analysis Engine (Python)
+MCP client (Claude, Cursor, ...)
+        |  stdio, MCP
+Lyra Intel MCP server (Node.js, mcp-server/src)
+        |  spawns python3 cli.py / python -m src.discovery.cli
+Lyra Intel engine (Python, repository root)
 ```
 
 ## Troubleshooting
 
-### "MCP server not responding"
+### "Lyra Intel engine not found"
 
-1. Verify Node.js 16+ is installed: `node --version`
-2. Check configuration file syntax (valid JSON)
-3. Restart your MCP client completely
-4. Enable debug logging:
-   ```bash
-   DEBUG=lyra-intel-mcp npm start
-   ```
+Set `LYRA_REPO_PATH` to the root of a clone that contains `cli.py`, and make sure `python3 cli.py status` works there (or set `LYRA_PYTHON`).
 
-### Large codebase timeouts
+### MCP server not responding
 
-The MCP server streams progress to prevent timeouts. If you still experience timeouts:
+1. Check `node --version` is 18 or newer.
+2. Check the client config is valid JSON and restart the client.
+3. Run `LYRA_REPO_PATH=/path/to/clone npx -y lyra-intel-mcp` in a terminal; it should wait silently on stdin.
 
-1. Start with "quick" analysis depth
-2. Use file pattern filters to narrow scope
-3. Increase MCP client timeout (check client docs)
+### Large codebases
 
-### No results returned
-
-Ensure:
-1. Lyra Intel API is running and accessible
-2. API credentials are set correctly
-3. The provided path exists and is readable
+Start with `depth: "quick"`, or point the tool at a subdirectory.
 
 ## Development
 
-### Adding New Tools
-
-1. Create tool schema and implementation in `src/tools/analysis.ts`:
-
-```typescript
-export const myNewTool: UnifiedTool = {
-  name: "tool-name",
-  description: "What it does",
-  zodSchema: z.object({
-    param: z.string().describe("Parameter description"),
-  }),
-  category: 'category',
-  execute: async (args, onProgress) => {
-    onProgress?.("Starting...");
-    return "Result";
-  }
-};
-```
-
-2. Add to `toolRegistry` in `src/tools/registry.ts`
-
-3. Rebuild and restart
-
-### Testing
-
-```bash
-npm run test
-```
+Add a tool by exporting a `UnifiedTool` (name, description, zod schema, `execute`) from a file under `src/tools/` and adding it to `toolRegistry` in `src/tools/registry.ts`. Rebuild with `npm run build`. There is no automated test suite for the bridge yet; the Python engine is covered by `pytest tests` in the repository root.
 
 ## Documentation
 
-For more information about Model Context Protocol, see:
-- [MCP Documentation](https://modelcontextprotocol.io/)
-- [Lyra Intel API Docs](/docs/API.md)
-- [Lyra Intel Architecture](/docs/ARCHITECTURE.md)
+- [Model Context Protocol](https://modelcontextprotocol.io/)
+- [Lyra Intel documentation](https://lyra-intel.modelcontextprotocol.name)
 
 ## License
 
-MIT - See [LICENSE](../LICENSE) for details.
+Proprietary, all rights reserved. See [LICENSE](../LICENSE).
