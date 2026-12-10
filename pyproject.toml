@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lyra-intel"
 version = "0.1.0"
-description = "Intelligence Infrastructure Engine for Massive-Scale Codebase Analysis"
+description = "Codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning."
 readme = "README.md"
-license = {text = "MIT"}
+license = {file = "LICENSE"}
 requires-python = ">=3.10"
 authors = [
     {name = "nirholas"}
@@ -20,11 +20,15 @@ keywords = [
     "static-analysis",
     "dependency-graph",
     "git-analysis",
+    "security-scanning",
+    "complexity-analysis",
+    "dead-code-detection",
+    "mcp",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
+    "License :: Other/Proprietary License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -50,6 +54,7 @@ dependencies = [
     "requests>=2.31.0",
     "jinja2>=3.1.2",
     "click>=8.1.0",
+    "rich>=13.0.0",
 ]
 
 [project.optional-dependencies]
@@ -107,8 +112,11 @@ all = [
 lyra-intel = "src.cli.interactive:cli"
 
 [project.urls]
-Homepage = "https://github.com/nirholas/lyra-intel"
+Homepage = "https://lyra-intel.modelcontextprotocol.name"
+Documentation = "https://lyra-intel.modelcontextprotocol.name"
 Repository = "https://github.com/nirholas/lyra-intel"
+Issues = "https://github.com/nirholas/lyra-intel/issues"
+Changelog = "https://github.com/nirholas/lyra-intel/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["."]
