@@ -1,7 +1,7 @@
 {
   "name": "lyra-intel-mcp",
   "version": "1.0.0",
-  "description": "MCP server for Lyra Intel: run codebase analysis, complexity, code search, security scans, diff impact and forensic scans on a local checkout from Claude, Cursor and other MCP clients.",
+  "description": "MCP server for Lyra Intel: run codebase analysis, complexity, code search, security scans, diff impact and forensic scans on a local checkout from Claude and other MCP clients.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
