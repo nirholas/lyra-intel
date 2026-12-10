@@ -1,3 +1,8 @@
+---
+title: Codebase analysis engine, CLI and MCP server
+description: Documentation for Lyra Intel, a Python codebase analysis engine and CLI with an MCP server. Install, commands, API, deployment and FAQ.
+---
+
 # Lyra Intel Documentation
 
 Complete documentation for Lyra Intel - the comprehensive code intelligence platform.

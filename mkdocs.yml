@@ -1,5 +1,5 @@
 site_name: Lyra Intel
-site_description: Intelligence infrastructure engine for codebase analysis
+site_description: "Lyra Intel is a Python codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning, with an MCP server for Claude."
 site_url: https://lyra-intel.modelcontextprotocol.name/
 repo_url: https://github.com/nirholas/lyra-intel
 repo_name: nirholas/lyra-intel
@@ -10,6 +10,7 @@ exclude_docs: |
   index.html
 theme:
   name: material
+  custom_dir: overrides
   features:
     - navigation.sections
     - navigation.top

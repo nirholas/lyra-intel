@@ -39,7 +39,7 @@ Pick an earlier production deployment and select **Rollback to this deployment**
 
 ## API server
 
-The REST API (`lyra-intel serve`, routes in `src/api/server.py`) runs on Google Cloud Run as service `lyra-intel` in `us-central1`. The `lyra-intel-api-proxy` Cloudflare Worker serves it at `https://lyra-intel-api.modelcontextprotocol.name`.
+The REST API (`lyra-intel serve`, routes in `src/api/server.py`) is meant to run on Google Cloud Run as service `lyra-intel` in `us-central1`, fronted by the `lyra-intel-api-proxy` Cloudflare Worker at `https://lyra-intel-api.modelcontextprotocol.name`. Checked on 2026-12-10: that hostname answered HTTP 404 on `/`, `/health`, `/status` and `/api/v1/health`, so treat the hosted API as not running until the service and worker are redeployed and the check below passes.
 
 ```bash
 gcloud run deploy lyra-intel --source . --region us-central1 \

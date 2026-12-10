@@ -1,0 +1,19 @@
+# Lyra Intel
+
+> Lyra Intel is a Python codebase analysis engine and CLI: AST parsing, dependency graphs, complexity, dead code, git history and security scanning, with an MCP server for Claude and other MCP clients.
+
+Python 3.10+. Not on PyPI: install from a clone with `pip install -e .`. License: proprietary, all rights reserved.
+
+## Docs
+
+- [Getting started](https://lyra-intel.modelcontextprotocol.name/getting-started/): install and first commands
+- [API](https://lyra-intel.modelcontextprotocol.name/API/): REST API routes
+- [Features](https://lyra-intel.modelcontextprotocol.name/FEATURES/)
+- [FAQ](https://lyra-intel.modelcontextprotocol.name/FAQ/)
+- [Deployment](https://lyra-intel.modelcontextprotocol.name/DEPLOYMENT/)
+
+## Source
+
+- [Repository and README](https://github.com/nirholas/lyra-intel)
+- [Full text for LLMs](https://raw.githubusercontent.com/nirholas/lyra-intel/main/llms-full.txt)
+- [MCP server on npm](https://www.npmjs.com/package/lyra-intel-mcp)
