@@ -68,7 +68,7 @@ services:
   # PostgreSQL Database (optional, for production)
   # =============================================================================
   postgres:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     container_name: lyra-postgres
     ports:
       - "5432:5432"
